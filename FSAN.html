@@ -1,1 +1,2544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FSAN Schedule &amp; Cancellation Tracker — UMP Selouane</title>
+  <!-- Load Roboto with clean system fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS — Institutional Academic Palette (Harvard-inspired)
+       No gradients, no glassmorphism, no glowing shadows, sharp 2-4px radii
+       ===================================================================== */
+    :root {
+      --bg-paper: #f6f7f8;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef0f3;
+      --border-hairline: #d6dbe0;
+      --border-light: #e2e6ea;
+      --text-primary: #14181f;
+      --text-secondary: #525d6b;
+      --navy-primary: #183254;
+      --navy-dark: #11243d;
+      --navy-tint: #eef2f6;
 
+      /* Functional Semantic Status Colors */
+      --status-scheduled-fg: #146c43;
+      --status-scheduled-bg: #e9f5ef;
+      --status-scheduled-bd: #badbcc;
+
+      --status-cancelled-fg: #9b1c1c;
+      --status-cancelled-bg: #fdf2f2;
+      --status-cancelled-bd: #f5c2c7;
+
+      --status-rescheduled-fg: #9a5b00;
+      --status-rescheduled-bg: #fff8e6;
+      --status-rescheduled-bd: #ffe0a3;
+
+      --status-room-fg: #1e4e8c;
+      --status-room-bg: #eef4fb;
+      --status-room-bd: #b6d4fe;
+
+      --radius-sm: 2px;
+      --radius-md: 4px;
+      --font-sans: 'Roboto', Arial, Helvetica, system-ui, -apple-system, sans-serif;
+    }
+
+    /* =====================================================================
+       RESET & BASE TYPOGRAPHY
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input, select, textarea {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* Accessibility focus outline */
+    :focus-visible {
+      outline: 2px solid var(--navy-primary);
+      outline-offset: 2px;
+    }
+
+    /* =====================================================================
+       HEADER & NAVIGATION
+       ===================================================================== */
+    .inst-header {
+      background-color: var(--navy-primary);
+      color: #ffffff;
+      border-bottom: 3px solid var(--navy-dark);
+    }
+
+    .inst-header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      margin: 0;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin: 2px 0 0 0;
+      line-height: 1.25;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .header-badge.demo {
+      background-color: #fff8e6;
+      color: #7c4700;
+      border-color: #e6c677;
+      font-weight: 700;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .lang-btn {
+      background: transparent;
+      color: #dce4ee;
+      border: none;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .lang-btn.active {
+      background: #ffffff;
+      color: var(--navy-primary);
+    }
+
+    /* Portal Tab Bar */
+    .tab-nav {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .tab-nav-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .portal-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .portal-tab:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-paper);
+    }
+
+    .portal-tab.active {
+      color: var(--navy-primary);
+      font-weight: 700;
+      border-bottom-color: var(--navy-primary);
+    }
+
+    /* =====================================================================
+       MAIN CONTAINER & PANELS
+       ===================================================================== */
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+
+    .panel-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light);
+      background-color: #fafbfc;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0;
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    /* Campus Announcement Banner */
+    .notice-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background-color: var(--navy-tint);
+      border: 1px solid #c5d1e0;
+      border-left: 4px solid var(--navy-primary);
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    .notice-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--navy-primary);
+      margin-right: 6px;
+    }
+
+    /* Inline Feedback / Toast Bar */
+    .feedback-bar {
+      display: none;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-bottom: 12px;
+      border: 1px solid transparent;
+    }
+
+    .feedback-bar.show {
+      display: block;
+    }
+
+    .feedback-bar.success {
+      background-color: var(--status-scheduled-bg);
+      color: var(--status-scheduled-fg);
+      border-color: var(--status-scheduled-bd);
+    }
+
+    .feedback-bar.error {
+      background-color: var(--status-cancelled-bg);
+      color: var(--status-cancelled-fg);
+      border-color: var(--status-cancelled-bd);
+    }
+
+    /* =====================================================================
+       BUTTONS & FORM CONTROLS
+       ===================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background-color: var(--navy-primary);
+      border-color: var(--navy-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--navy-dark);
+    }
+
+    .btn-danger {
+      background-color: var(--status-cancelled-bg);
+      border-color: var(--status-cancelled-bd);
+      color: var(--status-cancelled-fg);
+    }
+
+    .btn-danger:hover {
+      background-color: #f9e1e1;
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11.5px;
+    }
+
+    .control, select.control, input.control, textarea.control {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .control:focus {
+      outline: none;
+      border-color: var(--navy-primary);
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 4px;
+    }
+
+    /* =====================================================================
+       FILTER TOOLBAR & SUMMARY STRIP
+       ===================================================================== */
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background-color: #fafbfc;
+    }
+
+    .stat-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .stat-value.active { color: var(--status-scheduled-fg); }
+    .stat-value.cancelled { color: var(--status-cancelled-fg); }
+    .stat-value.changed { color: var(--status-rescheduled-fg); }
+
+    /* View Switcher */
+    .view-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+
+    .seg-btn {
+      border: none;
+      border-right: 1px solid var(--border-hairline);
+      background: transparent;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .seg-btn:last-child {
+      border-right: none;
+    }
+
+    .seg-btn.active {
+      background-color: var(--navy-primary);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* Mobile Day Selector Strip */
+    .mobile-day-strip {
+      display: none;
+      gap: 4px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .day-pill {
+      flex: 1 0 auto;
+      padding: 6px 10px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .day-pill.active {
+      background: var(--navy-primary);
+      border-color: var(--navy-primary);
+      color: #ffffff;
+    }
+
+    /* =====================================================================
+       STATUS BADGES & TYPE TAGS
+       ===================================================================== */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .status-scheduled {
+      color: var(--status-scheduled-fg);
+      background-color: var(--status-scheduled-bg);
+      border-color: var(--status-scheduled-bd);
+    }
+
+    .status-cancelled {
+      color: var(--status-cancelled-fg);
+      background-color: var(--status-cancelled-bg);
+      border-color: var(--status-cancelled-bd);
+    }
+
+    .status-rescheduled {
+      color: var(--status-rescheduled-fg);
+      background-color: var(--status-rescheduled-bg);
+      border-color: var(--status-rescheduled-bd);
+    }
+
+    .status-room_changed {
+      color: var(--status-room-fg);
+      background-color: var(--status-room-bg);
+      border-color: var(--status-room-bd);
+    }
+
+    .type-tag {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      margin-right: 4px;
+    }
+
+    /* =====================================================================
+       WEEKLY TIMETABLE GRID
+       ===================================================================== */
+    .timetable-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    table.timetable {
+      width: 100%;
+      min-width: 920px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    table.timetable th {
+      background-color: #fafbfc;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border-hairline);
+      border-right: 1px solid var(--border-light);
+      text-align: left;
+    }
+
+    table.timetable th.time-col {
+      width: 108px;
+      text-align: center;
+    }
+
+    table.timetable td {
+      vertical-align: top;
+      padding: 6px;
+      border-bottom: 1px solid var(--border-light);
+      border-right: 1px solid var(--border-light);
+      min-height: 76px;
+      background-color: var(--bg-surface);
+    }
+
+    table.timetable td.slot-cell {
+      background-color: #fafbfc;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-align: center;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .session-card {
+      width: 100%;
+      text-align: left;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-left-width: 3px;
+      border-radius: var(--radius-sm);
+      padding: 7px 8px;
+      margin-bottom: 5px;
+      display: block;
+    }
+
+    .session-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .session-card:hover {
+      background-color: #f8fafc;
+      border-color: #b8c2cc;
+    }
+
+    .session-card.scheduled { border-left-color: var(--status-scheduled-fg); }
+    .session-card.cancelled {
+      border-left-color: var(--status-cancelled-fg);
+      background-color: #fffafa;
+    }
+    .session-card.rescheduled { border-left-color: var(--status-rescheduled-fg); }
+    .session-card.room_changed { border-left-color: var(--status-room-fg); }
+
+    .sc-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      margin-bottom: 3px;
+    }
+
+    .session-card.cancelled .sc-title {
+      text-decoration: line-through;
+      color: var(--status-cancelled-fg);
+    }
+
+    .sc-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    .sc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    /* =====================================================================
+       TABLES (LIST VIEW, ADMIN TABLE)
+       ===================================================================== */
+    .data-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+
+    table.data-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      background-color: #fafbfc;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    table.data-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 12.5px;
+      vertical-align: middle;
+    }
+
+    table.data-table tr.clickable:hover td {
+      background-color: #f8fafc;
+      cursor: pointer;
+    }
+
+    .day-group-row td {
+      background-color: var(--navy-tint);
+      color: var(--navy-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 6px 10px;
+    }
+
+    /* Changes & Alerts Feed */
+    .alert-card {
+      padding: 12px 14px;
+      border: 1px solid var(--border-hairline);
+      border-left-width: 4px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .alert-card.cancelled { border-left-color: var(--status-cancelled-fg); }
+    .alert-card.rescheduled { border-left-color: var(--status-rescheduled-fg); }
+    .alert-card.room_changed { border-left-color: var(--status-room-fg); }
+
+    /* Mobile Card Stack */
+    .mobile-day-list {
+      display: none;
+    }
+
+    /* =====================================================================
+       FORMS LAYOUT (FACULTY & ADMIN)
+       ===================================================================== */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .col-span-2 { grid-column: span 2; }
+    .col-span-3 { grid-column: span 3; }
+
+    .inline-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-callout {
+      padding: 10px 12px;
+      background-color: #fafbfc;
+      border: 1px solid var(--border-hairline);
+      border-left: 3px solid var(--navy-primary);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    /* =====================================================================
+       DETAIL MODAL / SIDE DRAWER
+       ===================================================================== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(20, 24, 31, 0.45);
+      z-index: 1000;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .drawer {
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      background-color: var(--bg-surface);
+      border-left: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .drawer-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      background-color: #fafbfc;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-body {
+      padding: 16px;
+      flex: 1;
+    }
+
+    .detail-row {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 13px;
+    }
+
+    .detail-key {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .detail-val {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .strike {
+      text-decoration: line-through;
+      color: var(--text-secondary);
+      margin-right: 6px;
+      font-weight: 400;
+    }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--text-secondary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    /* =====================================================================
+       FOOTER
+       ===================================================================== */
+    .inst-footer {
+      border-top: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      margin-top: 24px;
+      padding: 14px 16px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .inst-footer-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      line-height: 1.5;
+    }
+
+    /* =====================================================================
+       RESPONSIVE BREAKPOINTS
+       ===================================================================== */
+    @media (max-width: 1024px) {
+      .filter-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .col-span-3 { grid-column: span 2; }
+    }
+
+    @media (max-width: 680px) {
+      .filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .form-grid, .form-grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .col-span-2, .col-span-3 {
+        grid-column: span 1;
+      }
+      .mobile-day-strip {
+        display: flex;
+      }
+      .desktop-grid-view {
+        display: none;
+      }
+      .mobile-day-list {
+        display: block;
+      }
+      .drawer {
+        max-width: 100%;
+        height: auto;
+        max-height: 90vh;
+        border-left: none;
+        border-top: 2px solid var(--navy-primary);
+      }
+      .modal-backdrop {
+        align-items: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- =================================================================
+       INSTITUTIONAL HEADER
+       ================================================================= -->
+  <header class="inst-header">
+    <div class="inst-header-inner">
+      <div class="brand-group">
+        <!-- Minimal geometric SVG emblem (no emojis, no gradients) -->
+        <svg class="brand-emblem" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="2" stroke="#ffffff" stroke-width="1.5"/>
+          <path d="M9 26V12L18 7L27 12V26" stroke="#ffffff" stroke-width="1.5"/>
+          <line x1="9" y1="18" x2="27" y2="18" stroke="#cbd5e1" stroke-width="1.2"/>
+          <line x1="18" y1="7" x2="18" y2="26" stroke="#cbd5e1" stroke-width="1.2"/>
+          <rect x="15" y="21" width="6" height="5" fill="#ffffff"/>
+        </svg>
+        <div>
+          <h1 class="brand-title" data-i18n="brandTitle">UMP · FSAN Selouane</h1>
+          <p class="brand-subtitle" data-i18n="brandSubtitle">Class Schedule &amp; Cancellation Tracker — UMP Nador Innovation Club</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <span class="header-badge tabular" id="semesterBadge">2026-2027 · S1</span>
+        <span class="header-badge demo" data-i18n="demoBadge">Demo Data</span>
+        <div class="lang-toggle" role="group" aria-label="Language toggle">
+          <button type="button" class="lang-btn active" id="langEN" onclick="setLanguage('en')">EN</button>
+          <button type="button" class="lang-btn" id="langFR" onclick="setLanguage('fr')">FR</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =================================================================
+       PRIMARY PORTAL NAVIGATION
+       ================================================================= -->
+  <nav class="tab-nav" aria-label="Portal navigation">
+    <div class="tab-nav-inner">
+      <button type="button" class="portal-tab active" data-portal="student" onclick="switchPortal('student')" data-i18n="tabStudent">Student Portal</button>
+      <button type="button" class="portal-tab" data-portal="faculty" onclick="switchPortal('faculty')" data-i18n="tabFaculty">Faculty Portal</button>
+      <button type="button" class="portal-tab" data-portal="admin" onclick="switchPortal('admin')" data-i18n="tabAdmin">Admin &amp; Club Panel</button>
+    </div>
+  </nav>
+
+  <!-- =================================================================
+       MAIN CONTENT
+       ================================================================= -->
+  <main class="container">
+    <div id="globalFeedback" class="feedback-bar" role="status" aria-live="polite"></div>
+
+    <!-- ===============================================================
+         PORTAL 1: STUDENT PORTAL
+         =============================================================== -->
+    <section id="portal-student" class="portal-section">
+      <!-- Campus Notice Banner -->
+      <div id="noticeBanner" class="notice-banner" style="display: none;">
+        <div>
+          <span class="notice-label" data-i18n="campusNoticeLabel">Campus Notice</span>
+          <span id="noticeBannerText"></span>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="dismissNotice()" data-i18n="dismissBtn">Dismiss</button>
+      </div>
+
+      <!-- Filter Toolbar & Summary Strip -->
+      <div class="panel">
+        <div class="filter-grid">
+          <div>
+            <label class="field-label" for="fFiliere" data-i18n="labelFiliere">Filière</label>
+            <select id="fFiliere" class="control" onchange="renderStudentPortal()">
+              <option value="SMIA">SMIA — Math &amp; Info</option>
+              <option value="MIP">MIP — Tronc Commun</option>
+              <option value="SMP">SMP — Physique-Chimie</option>
+              <option value="SMA">SMA — Math Appliquées</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="fSemester" data-i18n="labelSemester">Semester</label>
+            <select id="fSemester" class="control" onchange="renderStudentPortal()">
+              <option value="S1">S1</option>
+              <option value="S2">S2</option>
+              <option value="S3">S3</option>
+              <option value="S4">S4</option>
+              <option value="S5">S5</option>
+              <option value="S6">S6</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="fGroup" data-i18n="labelGroup">Section / Group</label>
+            <select id="fGroup" class="control" onchange="renderStudentPortal()">
+              <option value="ALL" data-i18n="optAll">All</option>
+              <option value="Section A">Section A</option>
+              <option value="Gr 1">Gr 1</option>
+              <option value="Gr 2">Gr 2</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="fType" data-i18n="labelType">Session Type</label>
+            <select id="fType" class="control" onchange="renderStudentPortal()">
+              <option value="ALL" data-i18n="optAll">All</option>
+              <option value="CM">CM</option>
+              <option value="TD">TD</option>
+              <option value="TP">TP</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="fStatus" data-i18n="labelStatus">Status</label>
+            <select id="fStatus" class="control" onchange="renderStudentPortal()">
+              <option value="ALL" data-i18n="optAll">All</option>
+              <option value="scheduled" data-i18n="statusScheduled">Scheduled</option>
+              <option value="cancelled" data-i18n="statusCancelled">Cancelled</option>
+              <option value="rescheduled" data-i18n="statusRescheduled">Rescheduled</option>
+              <option value="room_changed" data-i18n="statusRoomChanged">Room Changed</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="fSearch" data-i18n="labelSearch">Search</label>
+            <input id="fSearch" type="search" class="control" oninput="renderStudentPortal()" placeholder="Module, room, professor...">
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div class="stat-group tabular">
+            <div class="stat-item"><span data-i18n="statTotal">Total Sessions</span> <span class="stat-value" id="statTotal">0</span></div>
+            <div class="stat-item"><span data-i18n="statActive">Active</span> <span class="stat-value active" id="statActive">0</span></div>
+            <div class="stat-item"><span data-i18n="statCancelled">Cancelled</span> <span class="stat-value cancelled" id="statCancelled">0</span></div>
+            <div class="stat-item"><span data-i18n="statChanged">Rescheduled / Room</span> <span class="stat-value changed" id="statChanged">0</span></div>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="copyTodaysUpdates()" id="copyUpdatesBtn" data-i18n="copyUpdatesBtn">Copy Today's Updates</button>
+        </div>
+      </div>
+
+      <!-- View Switcher -->
+      <div class="view-bar">
+        <div class="segmented" role="tablist" aria-label="Schedule view">
+          <button type="button" class="seg-btn active" data-view="grid" onclick="setStudentView('grid')" data-i18n="viewGrid">Weekly Grid</button>
+          <button type="button" class="seg-btn" data-view="alerts" onclick="setStudentView('alerts')" data-i18n="viewAlerts">Changes &amp; Alerts</button>
+          <button type="button" class="seg-btn" data-view="list" onclick="setStudentView('list')" data-i18n="viewList">List View</button>
+        </div>
+        <span style="font-size: 12px; color: var(--text-secondary);" data-i18n="clickHint">Click any session for full details and update notes.</span>
+      </div>
+
+      <!-- Mobile Day Selector (shown on <=680px when in Weekly Grid view) -->
+      <div id="mobileDayStrip" class="mobile-day-strip"></div>
+
+      <!-- Student View Container -->
+      <div id="studentViewOutput"></div>
+    </section>
+
+    <!-- ===============================================================
+         PORTAL 2: FACULTY PORTAL
+         =============================================================== -->
+    <section id="portal-faculty" class="portal-section" style="display: none;">
+      <div class="info-callout" data-i18n="facultyDemoNotice">
+        Standalone Open-Source Demo: Status updates save directly in your browser's localStorage and immediately reflect in the Student Portal. For live campus deployment, connect this form to a shared backend or commit exported schedule.json to GitHub.
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="facultyFormTitle">Update Session Status</h2>
+        </div>
+        <div class="panel-body">
+          <form id="facultyForm" onsubmit="submitFacultyUpdate(event)">
+            <div class="form-grid">
+              <div class="col-span-2">
+                <label class="field-label" for="facSession" data-i18n="labelSelectSession">Select Session</label>
+                <select id="facSession" class="control" onchange="loadFacultySession()" required></select>
+              </div>
+              <div>
+                <label class="field-label" for="facStatus" data-i18n="labelNewStatus">New Status</label>
+                <select id="facStatus" class="control" onchange="toggleFacultyFields()" required>
+                  <option value="scheduled" data-i18n="statusScheduled">Scheduled</option>
+                  <option value="cancelled" data-i18n="statusCancelled">Cancelled</option>
+                  <option value="rescheduled" data-i18n="statusRescheduled">Rescheduled</option>
+                  <option value="room_changed" data-i18n="statusRoomChanged">Room Changed</option>
+                </select>
+              </div>
+
+              <div id="facRescheduleDayWrap" style="display: none;">
+                <label class="field-label" for="facNewDay" data-i18n="labelNewDay">New Day</label>
+                <select id="facNewDay" class="control"></select>
+              </div>
+              <div id="facRescheduleSlotWrap" style="display: none;">
+                <label class="field-label" for="facNewSlot" data-i18n="labelNewTime">New Time Slot</label>
+                <select id="facNewSlot" class="control"></select>
+              </div>
+              <div id="facRoomWrap" style="display: none;">
+                <label class="field-label" for="facNewRoom" data-i18n="labelNewRoom">New Room / Amphi</label>
+                <input id="facNewRoom" type="text" class="control" placeholder="e.g. Amphi 2, Salle B4">
+              </div>
+
+              <div class="col-span-3">
+                <label class="field-label" for="facNote" data-i18n="labelFacultyNote">Faculty Note (visible to students)</label>
+                <textarea id="facNote" rows="2" class="control" placeholder="Reason for change, catch-up instructions, or room details..."></textarea>
+              </div>
+            </div>
+            <div class="inline-actions" style="margin-top: 12px;">
+              <button type="submit" class="btn btn-primary" data-i18n="publishUpdateBtn">Publish Status Update</button>
+              <span id="facFeedback" style="font-size: 12px; color: var(--status-scheduled-fg);"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="facultyLogTitle">Session Change Log</h2>
+        </div>
+        <div class="panel-body" id="facultyLogOutput"></div>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         PORTAL 3: ADMIN & CLUB PANEL
+         =============================================================== -->
+    <section id="portal-admin" class="portal-section" style="display: none;">
+      <!-- Add / Edit Session Form -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" id="adminFormHeading" data-i18n="adminAddTitle">Add New Session</h2>
+          <button type="button" class="btn btn-sm" id="cancelEditBtn" style="display: none;" onclick="resetAdminForm()" data-i18n="cancelBtn">Cancel</button>
+        </div>
+        <div class="panel-body">
+          <form id="adminSessionForm" onsubmit="submitAdminSession(event)">
+            <input type="hidden" id="admId">
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="admModule" data-i18n="labelModule">Module Title</label>
+                <input id="admModule" type="text" class="control" required placeholder="e.g. Analyse 1">
+              </div>
+              <div>
+                <label class="field-label" for="admCode" data-i18n="labelCode">Module Code</label>
+                <input id="admCode" type="text" class="control tabular" required placeholder="e.g. M111">
+              </div>
+              <div>
+                <label class="field-label" for="admType" data-i18n="labelType">Session Type</label>
+                <select id="admType" class="control">
+                  <option value="CM">CM</option>
+                  <option value="TD">TD</option>
+                  <option value="TP">TP</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="admFiliere" data-i18n="labelFiliere">Filière</label>
+                <select id="admFiliere" class="control">
+                  <option value="SMIA">SMIA</option>
+                  <option value="MIP">MIP</option>
+                  <option value="SMP">SMP</option>
+                  <option value="SMA">SMA</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="admSemester" data-i18n="labelSemester">Semester</label>
+                <select id="admSemester" class="control">
+                  <option value="S1">S1</option>
+                  <option value="S2">S2</option>
+                  <option value="S3">S3</option>
+                  <option value="S4">S4</option>
+                  <option value="S5">S5</option>
+                  <option value="S6">S6</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="admGroup" data-i18n="labelGroup">Section / Group</label>
+                <input id="admGroup" type="text" class="control" required value="Section A" placeholder="Section A, Gr 1">
+              </div>
+              <div>
+                <label class="field-label" for="admDay" data-i18n="labelDay">Day</label>
+                <select id="admDay" class="control"></select>
+              </div>
+              <div>
+                <label class="field-label" for="admSlot" data-i18n="labelTime">Time Slot</label>
+                <select id="admSlot" class="control"></select>
+              </div>
+              <div>
+                <label class="field-label" for="admRoom" data-i18n="labelRoom">Room / Amphi</label>
+                <input id="admRoom" type="text" class="control" required placeholder="e.g. Amphi 1">
+              </div>
+              <div>
+                <label class="field-label" for="admProfessor" data-i18n="labelProfessor">Professor</label>
+                <input id="admProfessor" type="text" class="control" required placeholder="e.g. Pr. [Département Math]">
+              </div>
+              <div>
+                <label class="field-label" for="admStatus" data-i18n="labelStatus">Status</label>
+                <select id="admStatus" class="control">
+                  <option value="scheduled" data-i18n="statusScheduled">Scheduled</option>
+                  <option value="cancelled" data-i18n="statusCancelled">Cancelled</option>
+                  <option value="rescheduled" data-i18n="statusRescheduled">Rescheduled</option>
+                  <option value="room_changed" data-i18n="statusRoomChanged">Room Changed</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="admNote" data-i18n="labelNote">Note</label>
+                <input id="admNote" type="text" class="control" placeholder="Optional note">
+              </div>
+            </div>
+            <div class="inline-actions" style="margin-top: 12px;">
+              <button type="submit" class="btn btn-primary" id="adminSubmitBtn" data-i18n="saveSessionBtn">Save Session</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Manage Campus Notice Banner -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="adminNoticeTitle">Campus Announcement Banner</h2>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label" for="admNoticeEn">Notice (English)</label>
+              <input id="admNoticeEn" type="text" class="control">
+            </div>
+            <div>
+              <label class="field-label" for="admNoticeFr">Notice (Français)</label>
+              <input id="admNoticeFr" type="text" class="control">
+            </div>
+          </div>
+          <div class="inline-actions" style="margin-top: 10px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px;">
+              <input type="checkbox" id="admNoticeVisible">
+              <span data-i18n="showNoticeLabel">Show banner in Student Portal</span>
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveNoticeSettings()" data-i18n="saveNoticeBtn">Save Banner</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Portability (GitHub schedule.json workflow) -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="portabilityTitle">Data Portability (schedule.json)</h2>
+        </div>
+        <div class="panel-body">
+          <div class="inline-actions" style="margin-bottom: 12px;">
+            <button type="button" class="btn btn-primary" onclick="exportScheduleJson()" data-i18n="exportBtn">Export schedule.json</button>
+            <label class="btn" style="margin: 0;">
+              <span data-i18n="importFileBtn">Import schedule.json File</span>
+              <input type="file" accept=".json,application/json" onchange="importJsonFile(event)" style="display: none;">
+            </label>
+            <span id="resetConfirmWrap">
+              <button type="button" class="btn btn-danger" onclick="askResetConfirm()" data-i18n="resetBtn">Reset Sample Data</button>
+            </span>
+          </div>
+          <label class="field-label" for="jsonPasteArea" data-i18n="pasteJsonLabel">Or paste schedule.json content</label>
+          <textarea id="jsonPasteArea" rows="4" class="control tabular" placeholder='{"sessions": [...], "notice": {...}}'></textarea>
+          <div class="inline-actions" style="margin-top: 8px;">
+            <button type="button" class="btn btn-sm" onclick="importJsonText()" data-i18n="applyJsonBtn">Validate &amp; Import Pasted JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manage Existing Sessions Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" data-i18n="manageSessionsTitle">Manage Existing Sessions</h2>
+          <span class="tabular" id="adminSessionCount" style="font-size: 12px; color: var(--text-secondary);"></span>
+        </div>
+        <div class="data-table-wrap" style="border: none; border-radius: 0;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="thCode">Code</th>
+                <th data-i18n="thModule">Module</th>
+                <th data-i18n="thGroup">Filière / Gr</th>
+                <th data-i18n="thSchedule">Day / Slot</th>
+                <th data-i18n="thRoom">Room</th>
+                <th data-i18n="thStatus">Status</th>
+                <th data-i18n="thActions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =================================================================
+       SESSION DETAIL SIDE DRAWER
+       ================================================================= -->
+  <div id="detailModal" class="modal-backdrop" onclick="handleBackdropClick(event)">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <div class="drawer-header">
+        <div>
+          <div id="drawerCode" class="tabular" style="font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 2px;"></div>
+          <h2 id="drawerTitle" style="margin: 0; font-size: 17px; color: var(--navy-primary);"></h2>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="closeDrawer()" data-i18n="closeBtn">Close</button>
+      </div>
+      <div class="drawer-body" id="drawerContent"></div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       INSTITUTIONAL FOOTER
+       ================================================================= -->
+  <footer class="inst-footer">
+    <div class="inst-footer-inner">
+      FSAN Class Schedule &amp; Cancellation Tracker · Faculté des Sciences Appliquées de Nador (P.O. Box 300, Selouane, 62700 Nador, Morocco) · Maintained by Naoufal El Aaboudi · UMP Nador Innovation Club · MIT License · <span data-i18n="footerDisclaimer">Unofficial student-built tool; verify official notices with the faculty administration.</span>
+    </div>
+  </footer>
+
+  <script>
+    /* =====================================================================
+       CONSTANTS & I18N DICTIONARY (EN / FR)
+       ===================================================================== */
+    const STORAGE_KEY = 'fsan_schedule_v1';
+
+    const DAYS = [
+      { key: 'Mon', en: 'Monday', fr: 'Lundi', shortEn: 'Mon', shortFr: 'Lun' },
+      { key: 'Tue', en: 'Tuesday', fr: 'Mardi', shortEn: 'Tue', shortFr: 'Mar' },
+      { key: 'Wed', en: 'Wednesday', fr: 'Mercredi', shortEn: 'Wed', shortFr: 'Mer' },
+      { key: 'Thu', en: 'Thursday', fr: 'Jeudi', shortEn: 'Thu', shortFr: 'Jeu' },
+      { key: 'Fri', en: 'Friday', fr: 'Vendredi', shortEn: 'Fri', shortFr: 'Ven' },
+      { key: 'Sat', en: 'Saturday', fr: 'Samedi', shortEn: 'Sat', shortFr: 'Sam' }
+    ];
+
+    const SLOTS = [
+      '08:30–10:00',
+      '10:15–11:45',
+      '12:00–13:30',
+      '14:00–15:30',
+      '15:45–17:15',
+      '17:30–19:00'
+    ];
+
+    const I18N = {
+      en: {
+        brandTitle: 'UMP · FSAN Selouane',
+        brandSubtitle: 'Class Schedule & Cancellation Tracker — UMP Nador Innovation Club',
+        demoBadge: 'Demo Data',
+        tabStudent: 'Student Portal',
+        tabFaculty: 'Faculty Portal',
+        tabAdmin: 'Admin & Club Panel',
+        campusNoticeLabel: 'Campus Notice',
+        dismissBtn: 'Dismiss',
+        labelFiliere: 'Filière',
+        labelSemester: 'Semester',
+        labelGroup: 'Section / Group',
+        labelType: 'Session Type',
+        labelStatus: 'Status',
+        labelSearch: 'Search',
+        optAll: 'All',
+        statusScheduled: 'Scheduled',
+        statusCancelled: 'Cancelled',
+        statusRescheduled: 'Rescheduled',
+        statusRoomChanged: 'Room Changed',
+        statTotal: 'Total Sessions',
+        statActive: 'Active',
+        statCancelled: 'Cancelled',
+        statChanged: 'Rescheduled / Room',
+        copyUpdatesBtn: "Copy Today's Updates",
+        copiedMsg: "Updates summary copied to clipboard.",
+        viewGrid: 'Weekly Grid',
+        viewAlerts: 'Changes & Alerts',
+        viewList: 'List View',
+        clickHint: 'Click any session for full details and update notes.',
+        slotHeader: 'Time Slot',
+        noSessions: 'No sessions match the selected filters.',
+        noAlerts: 'No cancellations, reschedules, or room changes for the current filter.',
+        facultyDemoNotice: 'Standalone Open-Source Demo: Status updates save directly in your browser localStorage and immediately reflect in the Student Portal. For live campus deployment, connect this form to a shared backend or commit exported schedule.json to GitHub.',
+        facultyFormTitle: 'Update Session Status',
+        labelSelectSession: 'Select Session',
+        labelNewStatus: 'New Status',
+        labelNewDay: 'New Day',
+        labelNewTime: 'New Time Slot',
+        labelNewRoom: 'New Room / Amphi',
+        labelFacultyNote: 'Faculty Note (visible to students)',
+        publishUpdateBtn: 'Publish Status Update',
+        facultyLogTitle: 'Session Change Log',
+        noLogs: 'No faculty updates recorded in this browser yet.',
+        adminAddTitle: 'Add New Session',
+        adminEditTitle: 'Edit Session',
+        cancelBtn: 'Cancel',
+        labelModule: 'Module Title',
+        labelCode: 'Module Code',
+        labelDay: 'Day',
+        labelTime: 'Time Slot',
+        labelRoom: 'Room / Amphi',
+        labelProfessor: 'Professor',
+        labelNote: 'Note',
+        saveSessionBtn: 'Save Session',
+        adminNoticeTitle: 'Campus Announcement Banner',
+        showNoticeLabel: 'Show banner in Student Portal',
+        saveNoticeBtn: 'Save Banner',
+        portabilityTitle: 'Data Portability (schedule.json)',
+        exportBtn: 'Export schedule.json',
+        importFileBtn: 'Import schedule.json File',
+        resetBtn: 'Reset Sample Data',
+        confirmResetText: 'Confirm Reset?',
+        pasteJsonLabel: 'Or paste schedule.json content',
+        applyJsonBtn: 'Validate & Import Pasted JSON',
+        manageSessionsTitle: 'Manage Existing Sessions',
+        thCode: 'Code',
+        thModule: 'Module',
+        thGroup: 'Filière / Gr',
+        thSchedule: 'Day / Slot',
+        thRoom: 'Room',
+        thStatus: 'Status',
+        thActions: 'Actions',
+        editBtn: 'Edit',
+        deleteBtn: 'Delete',
+        confirmBtn: 'Confirm',
+        closeBtn: 'Close',
+        updatedPrefix: 'Updated',
+        originalLabel: 'Original',
+        footerDisclaimer: 'Unofficial student-built tool; verify official notices with the faculty administration.'
+      },
+      fr: {
+        brandTitle: 'UMP · FSAN Selouane',
+        brandSubtitle: 'Suivi des Emplois du Temps & Annulations — UMP Nador Innovation Club',
+        demoBadge: 'Données démo',
+        tabStudent: 'Espace Étudiant',
+        tabFaculty: 'Espace Enseignant',
+        tabAdmin: 'Panneau Admin & Club',
+        campusNoticeLabel: 'Avis du campus',
+        dismissBtn: 'Masquer',
+        labelFiliere: 'Filière',
+        labelSemester: 'Semestre',
+        labelGroup: 'Section / Groupe',
+        labelType: 'Type de séance',
+        labelStatus: 'Statut',
+        labelSearch: 'Recherche',
+        optAll: 'Tous',
+        statusScheduled: 'Maintenu',
+        statusCancelled: 'Annulé',
+        statusRescheduled: 'Reporté',
+        statusRoomChanged: 'Salle modifiée',
+        statTotal: 'Séances totales',
+        statActive: 'Actives',
+        statCancelled: 'Annulées',
+        statChanged: 'Reportées / Salle',
+        copyUpdatesBtn: 'Copier les mises à jour',
+        copiedMsg: 'Résumé des changements copié dans le presse-papiers.',
+        viewGrid: 'Grille hebdomadaire',
+        viewAlerts: 'Changements & Alertes',
+        viewList: 'Vue liste',
+        clickHint: 'Cliquez sur une séance pour voir les détails et les notes.',
+        slotHeader: 'Créneau',
+        noSessions: 'Aucune séance ne correspond aux filtres sélectionnés.',
+        noAlerts: 'Aucune annulation, report ou changement de salle pour ce filtre.',
+        facultyDemoNotice: 'Démo open-source autonome : les mises à jour sont enregistrées dans localStorage et reflétées instantanément dans l\'Espace Étudiant. Pour un déploiement partagé, connectez un backend ou publiez schedule.json sur GitHub.',
+        facultyFormTitle: 'Mettre à jour le statut d\'une séance',
+        labelSelectSession: 'Sélectionner une séance',
+        labelNewStatus: 'Nouveau statut',
+        labelNewDay: 'Nouveau jour',
+        labelNewTime: 'Nouveau créneau',
+        labelNewRoom: 'Nouvelle salle / Amphi',
+        labelFacultyNote: 'Note de l\'enseignant (visible par les étudiants)',
+        publishUpdateBtn: 'Publier la mise à jour',
+        facultyLogTitle: 'Journal des modifications',
+        noLogs: 'Aucune modification enregistrée dans ce navigateur.',
+        adminAddTitle: 'Ajouter une séance',
+        adminEditTitle: 'Modifier la séance',
+        cancelBtn: 'Annuler',
+        labelModule: 'Intitulé du module',
+        labelCode: 'Code module',
+        labelDay: 'Jour',
+        labelTime: 'Créneau',
+        labelRoom: 'Salle / Amphi',
+        labelProfessor: 'Enseignant',
+        labelNote: 'Note',
+        saveSessionBtn: 'Enregistrer',
+        adminNoticeTitle: 'Bannière d\'annonce du campus',
+        showNoticeLabel: 'Afficher la bannière dans l\'Espace Étudiant',
+        saveNoticeBtn: 'Enregistrer la bannière',
+        portabilityTitle: 'Portabilité des données (schedule.json)',
+        exportBtn: 'Exporter schedule.json',
+        importFileBtn: 'Importer un fichier schedule.json',
+        resetBtn: 'Réinitialiser démo',
+        confirmResetText: 'Confirmer ?',
+        pasteJsonLabel: 'Ou coller le contenu schedule.json',
+        applyJsonBtn: 'Valider & Importer le JSON',
+        manageSessionsTitle: 'Gérer les séances existantes',
+        thCode: 'Code',
+        thModule: 'Module',
+        thGroup: 'Filière / Gr',
+        thSchedule: 'Jour / Créneau',
+        thRoom: 'Salle',
+        thStatus: 'Statut',
+        thActions: 'Actions',
+        editBtn: 'Modifier',
+        deleteBtn: 'Supprimer',
+        confirmBtn: 'Confirmer',
+        closeBtn: 'Fermer',
+        updatedPrefix: 'Mis à jour',
+        originalLabel: 'Initial',
+        footerDisclaimer: 'Outil étudiant non officiel ; vérifiez les avis officiels auprès de l\'administration de la faculté.'
+      }
+    };
+
+    /* =====================================================================
+       SAMPLE / DEMO INITIAL DATA
+       - SMIA S1 uses exact real modules
+       - Pr. Farida Bouroumane listed strictly on active, non-cancelled sessions
+       - Generic department placeholders for demo cancelled/rescheduled/room entries
+       ===================================================================== */
+    function getDefaultState() {
+      return {
+        notice: {
+          visible: true,
+          en: 'Demo schedule active (2026-2027 · S1). Students commuting from Nador to Selouane should verify official exam and cancellation notices posted at FSAN.',
+          fr: 'Emploi du temps de démonstration actif (2026-2027 · S1). Les étudiants effectuant le trajet Nador–Selouane doivent vérifier les avis officiels affichés à la FSAN.'
+        },
+        sessions: [
+          {
+            id: 'smia-s1-an1-cm',
+            code: 'M111',
+            module: 'Analyse 1',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Mon',
+            slot: '08:30–10:00',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 1',
+            origRoom: null,
+            professor: 'Pr. [Département Math]',
+            status: 'scheduled',
+            note: 'Séance normale — chapitre suites numériques.',
+            updatedAt: '2026-12-22T09:00:00Z'
+          },
+          {
+            id: 'smia-s1-alg1-cm',
+            code: 'M112',
+            module: 'Algèbre 1',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Mon',
+            slot: '10:15–11:45',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 2',
+            origRoom: 'Amphi 1',
+            professor: 'Pr. [Département Math]',
+            status: 'room_changed',
+            note: 'Demo room change: moved from Amphi 1 to Amphi 2.',
+            updatedAt: '2026-12-24T08:15:00Z'
+          },
+          {
+            id: 'smia-s1-info-cm',
+            code: 'M116',
+            module: 'Informatique',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Tue',
+            slot: '08:30–10:00',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 1',
+            origRoom: null,
+            professor: 'Pr. Farida Bouroumane',
+            status: 'scheduled',
+            note: 'Active course session — bring algorithmics notes.',
+            updatedAt: '2026-12-20T14:30:00Z'
+          },
+          {
+            id: 'smia-s1-thermo-cm',
+            code: 'M114',
+            module: 'Thermodynamique',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Tue',
+            slot: '14:00–15:30',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 2',
+            origRoom: null,
+            professor: 'Pr. [Département Physique]',
+            status: 'scheduled',
+            note: 'Premier principe de la thermodynamique.',
+            updatedAt: '2026-12-21T10:00:00Z'
+          },
+          {
+            id: 'smia-s1-meca-cm',
+            code: 'M115',
+            module: 'Mécanique du point',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Wed',
+            slot: '10:15–11:45',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 1',
+            origRoom: null,
+            professor: 'Pr. [Département Physique]',
+            status: 'scheduled',
+            note: '',
+            updatedAt: '2026-12-21T11:00:00Z'
+          },
+          {
+            id: 'smia-s1-alg2-cm',
+            code: 'M113',
+            module: 'Algèbre 2',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Thu',
+            slot: '08:30–10:00',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 1',
+            origRoom: null,
+            professor: 'Pr. [Département Math]',
+            status: 'scheduled',
+            note: 'Espaces vectoriels — partie 2.',
+            updatedAt: '2026-12-22T16:00:00Z'
+          },
+          {
+            id: 'smia-s1-an1-td',
+            code: 'M111',
+            module: 'Analyse 1',
+            type: 'TD',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Gr 1',
+            day: 'Thu',
+            slot: '14:00–15:30',
+            origDay: null,
+            origSlot: null,
+            room: 'Salle B2',
+            origRoom: null,
+            professor: 'Pr. [Département Math]',
+            status: 'cancelled',
+            note: 'Demo cancellation — replace via Faculty Portal.',
+            updatedAt: '2026-12-24T09:40:00Z'
+          },
+          {
+            id: 'smia-s1-info-tp',
+            code: 'M116',
+            module: 'Informatique',
+            type: 'TP',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Gr 1',
+            day: 'Fri',
+            slot: '10:15–11:45',
+            origDay: null,
+            origSlot: null,
+            room: 'Salle Info 1',
+            origRoom: null,
+            professor: 'Pr. Farida Bouroumane',
+            status: 'scheduled',
+            note: 'Active lab session — C programming exercises.',
+            updatedAt: '2026-12-22T08:00:00Z'
+          },
+          {
+            id: 'smia-s1-thermo-tp',
+            code: 'M114',
+            module: 'Thermodynamique',
+            type: 'TP',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Gr 2',
+            day: 'Fri',
+            slot: '15:45–17:15',
+            origDay: 'Wed',
+            origSlot: '15:45–17:15',
+            room: 'Labo Physique 1',
+            origRoom: null,
+            professor: 'Pr. [Département Physique]',
+            status: 'rescheduled',
+            note: 'Demo reschedule: shifted from Wed 15:45 to Fri 15:45.',
+            updatedAt: '2026-12-23T17:20:00Z'
+          },
+          {
+            id: 'smia-s1-mtu-cm',
+            code: 'M117',
+            module: 'MTU (Méthodologie du Travail Universitaire)',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Sat',
+            slot: '08:30–10:00',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 2',
+            origRoom: null,
+            professor: 'Pr. [Département Langues & MTU]',
+            status: 'scheduled',
+            note: 'Prise de notes et recherche documentaire.',
+            updatedAt: '2026-12-20T10:00:00Z'
+          },
+          {
+            id: 'smia-s2-sample',
+            code: 'M121',
+            module: 'Analyse 2 (Sample)',
+            type: 'CM',
+            filiere: 'SMIA',
+            semester: 'S2',
+            group: 'Section A',
+            day: 'Mon',
+            slot: '10:15–11:45',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 1',
+            origRoom: null,
+            professor: 'Pr. [Département Math]',
+            status: 'scheduled',
+            note: 'Sample S2 entry for testing semester switching.',
+            updatedAt: '2026-12-20T10:00:00Z'
+          },
+          {
+            id: 'mip-s1-sample',
+            code: 'MIP11',
+            module: 'Algèbre Linéaire (Sample)',
+            type: 'CM',
+            filiere: 'MIP',
+            semester: 'S1',
+            group: 'Section A',
+            day: 'Tue',
+            slot: '10:15–11:45',
+            origDay: null,
+            origSlot: null,
+            room: 'Amphi 3',
+            origRoom: null,
+            professor: 'Pr. [Département Math]',
+            status: 'scheduled',
+            note: 'Sample MIP entry for testing filière switching.',
+            updatedAt: '2026-12-20T10:00:00Z'
+          }
+        ],
+        logs: []
+      };
+    }
+
+    /* =====================================================================
+       STATE & PERSISTENCE
+       ===================================================================== */
+    let appState = loadState();
+    let currentLang = 'en';
+    let currentPortal = 'student';
+    let studentView = 'grid';
+    let mobileActiveDay = 'Mon';
+    let noticeDismissed = false;
+    let pendingDeleteId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.sessions)) return getDefaultState();
+        return {
+          notice: parsed.notice || getDefaultState().notice,
+          sessions: parsed.sessions,
+          logs: Array.isArray(parsed.logs) ? parsed.logs : []
+        };
+      } catch (err) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        showFeedback('Could not persist to localStorage (storage full or disabled).', 'error');
+      }
+    }
+
+    /* =====================================================================
+       HELPERS
+       ===================================================================== */
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function dayLabel(dayKey, short) {
+      const d = DAYS.find(x => x.key === dayKey);
+      if (!d) return dayKey;
+      if (short) return currentLang === 'fr' ? d.shortFr : d.shortEn;
+      return currentLang === 'fr' ? d.fr : d.en;
+    }
+
+    function statusLabel(status) {
+      if (status === 'cancelled') return t('statusCancelled');
+      if (status === 'rescheduled') return t('statusRescheduled');
+      if (status === 'room_changed') return t('statusRoomChanged');
+      return t('statusScheduled');
+    }
+
+    function formatTimestamp(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString(currentLang === 'fr' ? 'fr-MA' : 'en-GB', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function showFeedback(message, type) {
+      const bar = document.getElementById('globalFeedback');
+      bar.textContent = message;
+      bar.className = 'feedback-bar show ' + (type === 'error' ? 'error' : 'success');
+      clearTimeout(window._fbTimer);
+      window._fbTimer = setTimeout(() => {
+        bar.className = 'feedback-bar';
+      }, 4200);
+    }
+
+    /* =====================================================================
+       I18N & NAVIGATION
+       ===================================================================== */
+    function setLanguage(lang) {
+      currentLang = lang === 'fr' ? 'fr' : 'en';
+      document.documentElement.lang = currentLang;
+      document.getElementById('langEN').classList.toggle('active', currentLang === 'en');
+      document.getElementById('langFR').classList.toggle('active', currentLang === 'fr');
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+
+      populateDaySlotSelects();
+      renderNoticeBanner();
+      renderStudentPortal();
+      renderFacultyPortal();
+      renderAdminPortal();
+    }
+
+    function switchPortal(portal) {
+      currentPortal = portal;
+      document.querySelectorAll('.portal-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-portal') === portal);
+      });
+      document.querySelectorAll('.portal-section').forEach(sec => {
+        sec.style.display = sec.id === 'portal-' + portal ? 'block' : 'none';
+      });
+      if (portal === 'student') renderStudentPortal();
+      if (portal === 'faculty') renderFacultyPortal();
+      if (portal === 'admin') renderAdminPortal();
+    }
+
+    function populateDaySlotSelects() {
+      const daySelectIds = ['facNewDay', 'admDay'];
+      daySelectIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = DAYS.map(d => `<option value="${d.key}">${currentLang === 'fr' ? d.fr : d.en}</option>`).join('');
+        if (prev) el.value = prev;
+      });
+
+      const slotSelectIds = ['facNewSlot', 'admSlot'];
+      slotSelectIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = SLOTS.map(s => `<option value="${s}">${s}</option>`).join('');
+        if (prev) el.value = prev;
+      });
+    }
+
+    /* =====================================================================
+       STUDENT PORTAL
+       ===================================================================== */
+    function renderNoticeBanner() {
+      const banner = document.getElementById('noticeBanner');
+      const text = currentLang === 'fr' ? appState.notice.fr : appState.notice.en;
+      if (appState.notice.visible && text && !noticeDismissed) {
+        document.getElementById('noticeBannerText').textContent = text;
+        banner.style.display = 'flex';
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    function dismissNotice() {
+      noticeDismissed = true;
+      renderNoticeBanner();
+    }
+
+    function setStudentView(view) {
+      studentView = view;
+      document.querySelectorAll('.seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+      });
+      renderStudentPortal();
+    }
+
+    function getFilteredSessions() {
+      const filiere = document.getElementById('fFiliere').value;
+      const semester = document.getElementById('fSemester').value;
+      const group = document.getElementById('fGroup').value;
+      const type = document.getElementById('fType').value;
+      const status = document.getElementById('fStatus').value;
+      const q = document.getElementById('fSearch').value.trim().toLowerCase();
+
+      document.getElementById('semesterBadge').textContent = '2026-2027 · ' + semester;
+
+      return appState.sessions.filter(s => {
+        if (s.filiere !== filiere) return false;
+        if (s.semester !== semester) return false;
+        if (group !== 'ALL' && s.group !== group) return false;
+        if (type !== 'ALL' && s.type !== type) return false;
+        if (status !== 'ALL' && s.status !== status) return false;
+        if (q) {
+          const hay = `${s.module} ${s.code} ${s.room} ${s.professor} ${s.group} ${s.note || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderStudentPortal() {
+      const list = getFilteredSessions();
+
+      // Update summary counts
+      const total = list.length;
+      const active = list.filter(s => s.status === 'scheduled').length;
+      const cancelled = list.filter(s => s.status === 'cancelled').length;
+      const changed = list.filter(s => s.status === 'rescheduled' || s.status === 'room_changed').length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statActive').textContent = active;
+      document.getElementById('statCancelled').textContent = cancelled;
+      document.getElementById('statChanged').textContent = changed;
+
+      // Mobile day strip
+      const strip = document.getElementById('mobileDayStrip');
+      if (studentView === 'grid') {
+        strip.innerHTML = DAYS.map(d =>
+          `<button type="button" class="day-pill ${d.key === mobileActiveDay ? 'active' : ''}" onclick="setMobileDay('${d.key}')">${currentLang === 'fr' ? d.shortFr : d.shortEn}</button>`
+        ).join('');
+      } else {
+        strip.innerHTML = '';
+      }
+
+      const out = document.getElementById('studentViewOutput');
+      if (list.length === 0) {
+        out.innerHTML = `<div class="empty-state">${escapeHtml(t('noSessions'))}</div>`;
+        return;
+      }
+
+      if (studentView === 'grid') {
+        out.innerHTML = buildWeeklyGridHtml(list) + buildMobileDayListHtml(list);
+      } else if (studentView === 'alerts') {
+        out.innerHTML = buildAlertsFeedHtml(list);
+      } else {
+        out.innerHTML = buildListViewHtml(list);
+      }
+    }
+
+    function setMobileDay(dayKey) {
+      mobileActiveDay = dayKey;
+      renderStudentPortal();
+    }
+
+    function buildSessionCardHtml(s) {
+      return `
+        <button type="button" class="session-card ${escapeHtml(s.status)}" onclick="openDrawer('${escapeHtml(s.id)}')">
+          <div class="sc-title">${escapeHtml(s.module)}</div>
+          <div class="sc-meta">
+            <span class="type-tag">${escapeHtml(s.type)}</span>
+            <span class="tabular">${escapeHtml(s.code)}</span> · ${escapeHtml(s.group)}
+          </div>
+          <div class="sc-meta">${escapeHtml(s.room)} · ${escapeHtml(s.professor)}</div>
+          <div class="sc-footer">
+            <span class="status-badge status-${escapeHtml(s.status)}">${escapeHtml(statusLabel(s.status))}</span>
+          </div>
+        </button>
+      `;
+    }
+
+    function buildWeeklyGridHtml(list) {
+      const headCols = DAYS.map(d => `<th>${escapeHtml(dayLabel(d.key, false))}</th>`).join('');
+      const rows = SLOTS.map(slot => {
+        const cells = DAYS.map(d => {
+          const matches = list.filter(s => s.day === d.key && s.slot === slot);
+          return `<td>${matches.map(buildSessionCardHtml).join('')}</td>`;
+        }).join('');
+        return `<tr><td class="slot-cell tabular">${escapeHtml(slot)}</td>${cells}</tr>`;
+      }).join('');
+
+      return `
+        <div class="timetable-wrap desktop-grid-view">
+          <table class="timetable">
+            <thead>
+              <tr>
+                <th class="time-col">${escapeHtml(t('slotHeader'))}</th>
+                ${headCols}
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function buildMobileDayListHtml(list) {
+      const dayItems = list
+        .filter(s => s.day === mobileActiveDay)
+        .sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+
+      if (dayItems.length === 0) {
+        return `<div class="mobile-day-list empty-state">${escapeHtml(t('noSessions'))}</div>`;
+      }
+
+      const cards = dayItems.map(s => `
+        <div style="margin-bottom: 8px;">
+          <div class="tabular" style="font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 3px;">${escapeHtml(s.slot)}</div>
+          ${buildSessionCardHtml(s)}
+        </div>
+      `).join('');
+
+      return `<div class="mobile-day-list">${cards}</div>`;
+    }
+
+    function buildAlertsFeedHtml(list) {
+      const alerts = list
+        .filter(s => s.status !== 'scheduled')
+        .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+
+      if (alerts.length === 0) {
+        return `<div class="empty-state">${escapeHtml(t('noAlerts'))}</div>`;
+      }
+
+      return alerts.map(s => `
+        <div class="alert-card ${escapeHtml(s.status)}" onclick="openDrawer('${escapeHtml(s.id)}')">
+          <div style="min-width: 240px; flex: 1;">
+            <div style="margin-bottom: 4px;">
+              <span class="status-badge status-${escapeHtml(s.status)}">${escapeHtml(statusLabel(s.status))}</span>
+              <span class="type-tag" style="margin-left: 6px;">${escapeHtml(s.type)}</span>
+              <strong style="font-size: 13.5px;">${escapeHtml(s.module)}</strong>
+              <span class="tabular" style="font-size: 12px; color: var(--text-secondary);">(${escapeHtml(s.code)} · ${escapeHtml(s.group)})</span>
+            </div>
+            <div style="font-size: 12.5px; color: var(--text-secondary);">
+              ${escapeHtml(dayLabel(s.day, false))} <span class="tabular">${escapeHtml(s.slot)}</span> · ${escapeHtml(s.room)} · ${escapeHtml(s.professor)}
+            </div>
+            ${s.note ? `<div style="font-size: 12.5px; margin-top: 4px; color: var(--text-primary);">${escapeHtml(s.note)}</div>` : ''}
+          </div>
+          <div class="tabular" style="font-size: 11px; color: var(--text-secondary); white-space: nowrap;">
+            ${escapeHtml(t('updatedPrefix'))}: ${escapeHtml(formatTimestamp(s.updatedAt))}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function buildListViewHtml(list) {
+      const grouped = DAYS.map(d => {
+        const items = list
+          .filter(s => s.day === d.key)
+          .sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+        if (items.length === 0) return '';
+        const header = `<tr class="day-group-row"><td colspan="6">${escapeHtml(dayLabel(d.key, false))}</td></tr>`;
+        const rows = items.map(s => `
+          <tr class="clickable" onclick="openDrawer('${escapeHtml(s.id)}')">
+            <td class="tabular" style="white-space: nowrap;">${escapeHtml(s.slot)}</td>
+            <td>
+              <span class="type-tag">${escapeHtml(s.type)}</span>
+              <strong>${escapeHtml(s.module)}</strong>
+              <span class="tabular" style="color: var(--text-secondary); font-size: 11.5px;">(${escapeHtml(s.code)})</span>
+            </td>
+            <td>${escapeHtml(s.group)}</td>
+            <td>${escapeHtml(s.room)}</td>
+            <td>${escapeHtml(s.professor)}</td>
+            <td><span class="status-badge status-${escapeHtml(s.status)}">${escapeHtml(statusLabel(s.status))}</span></td>
+          </tr>
+        `).join('');
+        return header + rows;
+      }).join('');
+
+      return `
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${escapeHtml(t('slotHeader'))}</th>
+                <th>${escapeHtml(t('thModule'))}</th>
+                <th>${escapeHtml(t('labelGroup'))}</th>
+                <th>${escapeHtml(t('thRoom'))}</th>
+                <th>${escapeHtml(t('labelProfessor'))}</th>
+                <th>${escapeHtml(t('thStatus'))}</th>
+              </tr>
+            </thead>
+            <tbody>${grouped}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function copyTodaysUpdates() {
+      const list = getFilteredSessions();
+      const filiere = document.getElementById('fFiliere').value;
+      const semester = document.getElementById('fSemester').value;
+      const changes = list.filter(s => s.status !== 'scheduled');
+
+      const lines = [
+        `FSAN Selouane — ${filiere} ${semester} Updates`,
+        `(${currentLang === 'fr' ? 'Données démo' : 'Demo Data'})`,
+        ''
+      ];
+
+      if (changes.length === 0) {
+        lines.push(currentLang === 'fr' ? 'Aucune annulation ou modification.' : 'No cancellations or changes.');
+      } else {
+        changes.forEach(s => {
+          lines.push(`[${statusLabel(s.status).toUpperCase()}] ${s.module} (${s.type}, ${s.group})`);
+          lines.push(`- ${dayLabel(s.day, false)} ${s.slot} | ${s.room} | ${s.professor}`);
+          if (s.note) lines.push(`- Note: ${s.note}`);
+          lines.push('');
+        });
+      }
+
+      const text = lines.join('\n').trim();
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showFeedback(t('copiedMsg'), 'success');
+      } catch (err) {
+        showFeedback('Copy failed. Please copy manually.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* =====================================================================
+       DETAIL DRAWER
+       ===================================================================== */
+    function openDrawer(id) {
+      const s = appState.sessions.find(x => x.id === id);
+      if (!s) return;
+
+      document.getElementById('drawerCode').textContent = `${s.code} · ${s.filiere} ${s.semester} · ${s.group}`;
+      document.getElementById('drawerTitle').textContent = s.module;
+
+      const scheduleHtml = s.origDay || s.origSlot
+        ? `<span class="strike">${escapeHtml(dayLabel(s.origDay || s.day, false))} ${escapeHtml(s.origSlot || s.slot)}</span>${escapeHtml(dayLabel(s.day, false))} ${escapeHtml(s.slot)}`
+        : `${escapeHtml(dayLabel(s.day, false))} ${escapeHtml(s.slot)}`;
+
+      const roomHtml = s.origRoom
+        ? `<span class="strike">${escapeHtml(s.origRoom)}</span>${escapeHtml(s.room)}`
+        : escapeHtml(s.room);
+
+      document.getElementById('drawerContent').innerHTML = `
+        <div style="margin-bottom: 14px;">
+          <span class="status-badge status-${escapeHtml(s.status)}">${escapeHtml(statusLabel(s.status))}</span>
+          <span class="type-tag" style="margin-left: 6px;">${escapeHtml(s.type)}</span>
+        </div>
+        <div class="detail-row">
+          <div class="detail-key">${escapeHtml(t('thSchedule'))}</div>
+          <div class="detail-val tabular">${scheduleHtml}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-key">${escapeHtml(t('thRoom'))}</div>
+          <div class="detail-val">${roomHtml}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-key">${escapeHtml(t('labelProfessor'))}</div>
+          <div class="detail-val">${escapeHtml(s.professor)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-key">${escapeHtml(t('labelGroup'))}</div>
+          <div class="detail-val">${escapeHtml(s.filiere)} · ${escapeHtml(s.semester)} · ${escapeHtml(s.group)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="detail-key">${escapeHtml(t('updatedPrefix'))}</div>
+          <div class="detail-val tabular">${escapeHtml(formatTimestamp(s.updatedAt))}</div>
+        </div>
+        <div class="detail-row" style="border-bottom: none;">
+          <div class="detail-key">${escapeHtml(t('labelNote'))}</div>
+          <div class="detail-val">${s.note ? escapeHtml(s.note) : '—'}</div>
+        </div>
+      `;
+
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeDrawer() {
+      document.getElementById('detailModal').classList.remove('open');
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === 'detailModal') closeDrawer();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeDrawer();
+    });
+
+    /* =====================================================================
+       FACULTY PORTAL
+       ===================================================================== */
+    function renderFacultyPortal() {
+      const sel = document.getElementById('facSession');
+      const prev = sel.value;
+      sel.innerHTML = appState.sessions.map(s =>
+        `<option value="${escapeHtml(s.id)}">${escapeHtml(s.filiere)} ${escapeHtml(s.semester)} — ${escapeHtml(s.module)} (${escapeHtml(s.type)}, ${escapeHtml(s.group)}) · ${escapeHtml(dayLabel(s.day, true))} ${escapeHtml(s.slot)}</option>`
+      ).join('');
+      if (prev && appState.sessions.some(x => x.id === prev)) sel.value = prev;
+      loadFacultySession();
+      renderFacultyLog();
+    }
+
+    function loadFacultySession() {
+      const s = appState.sessions.find(x => x.id === document.getElementById('facSession').value);
+      if (!s) return;
+      document.getElementById('facStatus').value = s.status;
+      document.getElementById('facNewDay').value = s.day;
+      document.getElementById('facNewSlot').value = s.slot;
+      document.getElementById('facNewRoom').value = s.room;
+      document.getElementById('facNote').value = s.note || '';
+      toggleFacultyFields();
+    }
+
+    function toggleFacultyFields() {
+      const status = document.getElementById('facStatus').value;
+      document.getElementById('facRescheduleDayWrap').style.display = status === 'rescheduled' ? 'block' : 'none';
+      document.getElementById('facRescheduleSlotWrap').style.display = status === 'rescheduled' ? 'block' : 'none';
+      document.getElementById('facRoomWrap').style.display = (status === 'room_changed' || status === 'rescheduled') ? 'block' : 'none';
+    }
+
+    function submitFacultyUpdate(e) {
+      e.preventDefault();
+      const id = document.getElementById('facSession').value;
+      const s = appState.sessions.find(x => x.id === id);
+      if (!s) return;
+
+      const newStatus = document.getElementById('facStatus').value;
+      const newNote = document.getElementById('facNote').value.trim();
+
+      if (newStatus === 'rescheduled') {
+        const nd = document.getElementById('facNewDay').value;
+        const ns = document.getElementById('facNewSlot').value;
+        if (!s.origDay && nd !== s.day) s.origDay = s.day;
+        if (!s.origSlot && ns !== s.slot) s.origSlot = s.slot;
+        s.day = nd;
+        s.slot = ns;
+      }
+
+      if (newStatus === 'room_changed' || newStatus === 'rescheduled') {
+        const nr = document.getElementById('facNewRoom').value.trim();
+        if (nr && nr !== s.room) {
+          if (!s.origRoom) s.origRoom = s.room;
+          s.room = nr;
+        }
+      }
+
+      if (newStatus === 'scheduled') {
+        s.origDay = null;
+        s.origSlot = null;
+        s.origRoom = null;
+      }
+
+      s.status = newStatus;
+      s.note = newNote;
+      s.updatedAt = new Date().toISOString();
+
+      appState.logs.unshift({
+        time: s.updatedAt,
+        session: `${s.module} (${s.type}, ${s.group})`,
+        status: newStatus,
+        note: newNote
+      });
+      if (appState.logs.length > 25) appState.logs.pop();
+
+      saveState();
+      renderFacultyPortal();
+      renderStudentPortal();
+      document.getElementById('facFeedback').textContent = `${t('updatedPrefix')}: ${formatTimestamp(s.updatedAt)}`;
+      showFeedback('Session status updated and synced with Student Portal.', 'success');
+    }
+
+    function renderFacultyLog() {
+      const box = document.getElementById('facultyLogOutput');
+      if (appState.logs.length === 0) {
+        box.innerHTML = `<div style="font-size: 12.5px; color: var(--text-secondary);">${escapeHtml(t('noLogs'))}</div>`;
+        return;
+      }
+      box.innerHTML = appState.logs.map(l => `
+        <div style="padding: 8px 0; border-bottom: 1px solid var(--border-light); font-size: 12.5px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px;">
+          <div>
+            <span class="status-badge status-${escapeHtml(l.status)}">${escapeHtml(statusLabel(l.status))}</span>
+            <strong style="margin-left: 6px;">${escapeHtml(l.session)}</strong>
+            ${l.note ? `<span style="color: var(--text-secondary);"> — ${escapeHtml(l.note)}</span>` : ''}
+          </div>
+          <span class="tabular" style="font-size: 11px; color: var(--text-secondary);">${escapeHtml(formatTimestamp(l.time))}</span>
+        </div>
+      `).join('');
+    }
+
+    /* =====================================================================
+       ADMIN & CLUB PANEL
+       ===================================================================== */
+    function renderAdminPortal() {
+      document.getElementById('admNoticeEn').value = appState.notice.en || '';
+      document.getElementById('admNoticeFr').value = appState.notice.fr || '';
+      document.getElementById('admNoticeVisible').checked = Boolean(appState.notice.visible);
+      document.getElementById('adminSessionCount').textContent = `${appState.sessions.length} sessions`;
+
+      const tbody = document.getElementById('adminTableBody');
+      tbody.innerHTML = appState.sessions.map(s => `
+        <tr>
+          <td class="tabular">${escapeHtml(s.code)}</td>
+          <td><span class="type-tag">${escapeHtml(s.type)}</span><strong>${escapeHtml(s.module)}</strong></td>
+          <td>${escapeHtml(s.filiere)} · ${escapeHtml(s.semester)} · ${escapeHtml(s.group)}</td>
+          <td class="tabular">${escapeHtml(dayLabel(s.day, true))} ${escapeHtml(s.slot)}</td>
+          <td>${escapeHtml(s.room)}</td>
+          <td><span class="status-badge status-${escapeHtml(s.status)}">${escapeHtml(statusLabel(s.status))}</span></td>
+          <td style="white-space: nowrap;">
+            <button type="button" class="btn btn-sm" onclick="editSession('${escapeHtml(s.id)}')">${escapeHtml(t('editBtn'))}</button>
+            ${pendingDeleteId === s.id
+              ? `<button type="button" class="btn btn-sm btn-danger" onclick="confirmDeleteSession('${escapeHtml(s.id)}')">${escapeHtml(t('confirmBtn'))}</button>
+                 <button type="button" class="btn btn-sm" onclick="cancelDeleteSession()">${escapeHtml(t('cancelBtn'))}</button>`
+              : `<button type="button" class="btn btn-sm btn-danger" onclick="askDeleteSession('${escapeHtml(s.id)}')">${escapeHtml(t('deleteBtn'))}</button>`
+            }
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function submitAdminSession(e) {
+      e.preventDefault();
+      const idField = document.getElementById('admId').value;
+      const entry = {
+        id: idField || 'sess-' + Date.now(),
+        module: document.getElementById('admModule').value.trim(),
+        code: document.getElementById('admCode').value.trim(),
+        type: document.getElementById('admType').value,
+        filiere: document.getElementById('admFiliere').value,
+        semester: document.getElementById('admSemester').value,
+        group: document.getElementById('admGroup').value.trim(),
+        day: document.getElementById('admDay').value,
+        slot: document.getElementById('admSlot').value,
+        room: document.getElementById('admRoom').value.trim(),
+        professor: document.getElementById('admProfessor').value.trim(),
+        status: document.getElementById('admStatus').value,
+        note: document.getElementById('admNote').value.trim(),
+        origDay: null,
+        origSlot: null,
+        origRoom: null,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (idField) {
+        const idx = appState.sessions.findIndex(x => x.id === idField);
+        if (idx !== -1) appState.sessions[idx] = Object.assign({}, appState.sessions[idx], entry);
+      } else {
+        appState.sessions.unshift(entry);
+      }
+
+      saveState();
+      resetAdminForm();
+      renderAdminPortal();
+      renderStudentPortal();
+      renderFacultyPortal();
+      showFeedback('Session saved.', 'success');
+    }
+
+    function editSession(id) {
+      const s = appState.sessions.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('admId').value = s.id;
+      document.getElementById('admModule').value = s.module;
+      document.getElementById('admCode').value = s.code;
+      document.getElementById('admType').value = s.type;
+      document.getElementById('admFiliere').value = s.filiere;
+      document.getElementById('admSemester').value = s.semester;
+      document.getElementById('admGroup').value = s.group;
+      document.getElementById('admDay').value = s.day;
+      document.getElementById('admSlot').value = s.slot;
+      document.getElementById('admRoom').value = s.room;
+      document.getElementById('admProfessor').value = s.professor;
+      document.getElementById('admStatus').value = s.status;
+      document.getElementById('admNote').value = s.note || '';
+
+      document.getElementById('adminFormHeading').textContent = t('adminEditTitle');
+      document.getElementById('cancelEditBtn').style.display = 'inline-flex';
+      document.getElementById('adminSessionForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetAdminForm() {
+      document.getElementById('adminSessionForm').reset();
+      document.getElementById('admId').value = '';
+      document.getElementById('admGroup').value = 'Section A';
+      document.getElementById('adminFormHeading').textContent = t('adminAddTitle');
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    function askDeleteSession(id) {
+      pendingDeleteId = id;
+      renderAdminPortal();
+    }
+
+    function cancelDeleteSession() {
+      pendingDeleteId = null;
+      renderAdminPortal();
+    }
+
+    function confirmDeleteSession(id) {
+      appState.sessions = appState.sessions.filter(x => x.id !== id);
+      pendingDeleteId = null;
+      saveState();
+      renderAdminPortal();
+      renderStudentPortal();
+      renderFacultyPortal();
+      showFeedback('Session deleted.', 'success');
+    }
+
+    function saveNoticeSettings() {
+      appState.notice.en = document.getElementById('admNoticeEn').value.trim();
+      appState.notice.fr = document.getElementById('admNoticeFr').value.trim();
+      appState.notice.visible = document.getElementById('admNoticeVisible').checked;
+      noticeDismissed = false;
+      saveState();
+      renderNoticeBanner();
+      showFeedback('Campus notice banner updated.', 'success');
+    }
+
+    function exportScheduleJson() {
+      const payload = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        notice: appState.notice,
+        sessions: appState.sessions
+      }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'schedule.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showFeedback('Exported schedule.json.', 'success');
+    }
+
+    function applyImportedJson(rawText) {
+      try {
+        const parsed = JSON.parse(rawText);
+        if (!parsed || !Array.isArray(parsed.sessions)) {
+          throw new Error('JSON must contain a "sessions" array.');
+        }
+        appState.sessions = parsed.sessions;
+        if (parsed.notice && typeof parsed.notice === 'object') {
+          appState.notice = parsed.notice;
+        }
+        saveState();
+        renderNoticeBanner();
+        renderAdminPortal();
+        renderStudentPortal();
+        renderFacultyPortal();
+        showFeedback(`Imported ${parsed.sessions.length} sessions successfully.`, 'success');
+      } catch (err) {
+        showFeedback('Invalid JSON: ' + err.message, 'error');
+      }
+    }
+
+    function importJsonFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => applyImportedJson(ev.target.result);
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function importJsonText() {
+      const raw = document.getElementById('jsonPasteArea').value.trim();
+      if (!raw) {
+        showFeedback('Paste JSON content first.', 'error');
+        return;
+      }
+      applyImportedJson(raw);
+    }
+
+    function askResetConfirm() {
+      document.getElementById('resetConfirmWrap').innerHTML = `
+        <button type="button" class="btn btn-danger" onclick="executeReset()">${escapeHtml(t('confirmResetText'))}</button>
+        <button type="button" class="btn" onclick="cancelResetConfirm()">${escapeHtml(t('cancelBtn'))}</button>
+      `;
+    }
+
+    function cancelResetConfirm() {
+      document.getElementById('resetConfirmWrap').innerHTML = `
+        <button type="button" class="btn btn-danger" onclick="askResetConfirm()">${escapeHtml(t('resetBtn'))}</button>
+      `;
+    }
+
+    function executeReset() {
+      appState = getDefaultState();
+      noticeDismissed = false;
+      saveState();
+      cancelResetConfirm();
+      renderNoticeBanner();
+      renderAdminPortal();
+      renderStudentPortal();
+      renderFacultyPortal();
+      showFeedback('Sample data restored.', 'success');
+    }
+
+    /* =====================================================================
+       INITIALIZATION
+       ===================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      populateDaySlotSelects();
+      renderNoticeBanner();
+      renderStudentPortal();
+      renderFacultyPortal();
+      renderAdminPortal();
+    });
+  </script>
+</body>
+</html>
